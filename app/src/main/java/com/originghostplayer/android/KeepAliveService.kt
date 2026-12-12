@@ -21,12 +21,15 @@ import android.os.IBinder
  * process killed under memory pressure without the task ever being removed, so onTaskRemoved's
  * restart alarm never engages. The health check re-arms itself every run, so even a silent kill
  * gets caught at the next scheduled tick instead of staying dead until the user reopens the app.
+ *
+ * On global ROMs [NowPlayingNotification] takes over this notification (same [FGS_ID]) while
+ * something plays, so there's one card instead of two. Chinese ROMs always use the plain one.
  */
 class KeepAliveService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "keep_alive"
-        private const val FGS_ID = 1
+        const val FGS_ID = 1
         private const val RESTART_REQUEST = 7001
         private const val HEALTH_CHECK_REQUEST = 7002
         private const val HEALTH_CHECK_INTERVAL_MS = 5 * 60 * 1000L
@@ -35,6 +38,28 @@ class KeepAliveService : Service() {
 
         fun start(context: Context) {
             context.startService(Intent(context, KeepAliveService::class.java))
+        }
+
+        /** Lets [NowPlayingNotification] know it must hand [FGS_ID] back rather than cancel it:
+         *  a foreground service's notification can't be cancelled while it runs. */
+        @Volatile
+        var isForeground = false
+            private set
+
+        fun plainNotification(context: Context): Notification {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(
+                        CHANNEL_ID, context.getString(R.string.channel_name), NotificationManager.IMPORTANCE_NONE,
+                    ),
+                )
+            }
+            return Notification.Builder(context, CHANNEL_ID)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setSmallIcon(R.drawable.ic_media_play)
+                .setOngoing(true)
+                .build()
         }
     }
 
@@ -53,6 +78,11 @@ class KeepAliveService : Service() {
         RebindHelper.forceRebindIfNeeded(applicationContext)
         scheduleHealthCheck()
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        isForeground = false
+        super.onDestroy()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -88,22 +118,14 @@ class KeepAliveService : Service() {
 
     private fun ensureForeground() {
         if (isForegroundActive) return
-        val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.channel_name), NotificationManager.IMPORTANCE_NONE),
-            )
-        }
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.app_name))
-            .setSmallIcon(R.drawable.ic_media_play)
-            .setOngoing(true)
-            .build()
+        // Already playing on a global ROM: start with the media card so we don't overwrite it.
+        val notification = NowPlayingNotification.current ?: plainNotification(this)
         isForegroundActive = runCatching {
             startForeground(FGS_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         }.recoverCatching {
             startForeground(FGS_ID, notification)
         }.isSuccess
+        isForeground = isForegroundActive
         if (!isForegroundActive) stopSelf()
     }
 }

@@ -1,8 +1,10 @@
 package com.originghostplayer.android
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
@@ -123,6 +125,13 @@ class MainActivity : Activity() {
         SuperXGrant.grant(applicationContext)
         RebindHelper.ensureEnabled(applicationContext)
         KeepAliveService.start(this)
+
+        // Global ROMs need NowPlayingNotification (see RomRegion); Chinese ROMs never post it.
+        if (RomRegion.isGlobal &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+        }
 
         handleLaunch()
     }

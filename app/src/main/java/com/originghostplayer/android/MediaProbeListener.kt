@@ -40,6 +40,9 @@ import androidx.core.app.NotificationCompat
  * expose the same kind of call-control MediaSession but don't consistently flip AudioManager's
  * mode to MODE_IN_COMMUNICATION, so isInCall() also checks for active voice-communication audio
  * output directly — see #7.
+ *
+ * On global (export) ROMs only, a media notification also backs the session — see
+ * [NowPlayingNotification]. Chinese ROMs never post it.
  */
 class MediaProbeListener : NotificationListenerService() {
 
@@ -160,6 +163,7 @@ class MediaProbeListener : NotificationListenerService() {
         super.onListenerConnected()
         instance = this
         SuperXGrant.grant(applicationContext)
+        if (RomRegion.isGlobal) NowPlayingNotification.clear(this, force = true)
         mediaSession = MediaSession(this, "MediaProbeSession").apply {
             setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSession.Callback() {
@@ -404,6 +408,7 @@ class MediaProbeListener : NotificationListenerService() {
         // back. Re-announcing on every playing-transition covers both cases uniformly.
         val isPlayingNow = state.state == PlaybackState.STATE_PLAYING
         if (isPlayingNow) MediaHistory.notePlaying(this, controller.packageName)
+        if (RomRegion.isGlobal) NowPlayingNotification.show(this, session, controller, isPlayingNow)
         val now = SystemClock.elapsedRealtime()
         if (isPlayingNow && !lastKnownPlaying && now - lastBlipBurstAt >= MIN_BLIP_BURST_INTERVAL_MS) {
             lastBlipBurstAt = now
@@ -420,6 +425,7 @@ class MediaProbeListener : NotificationListenerService() {
         lastKnownPlaying = false
         unknownStateMetadataKey = null
         unknownStateSince = 0L
+        if (RomRegion.isGlobal) NowPlayingNotification.clear(this)
         // isActive=false alone left OriginPlayer's chip stuck animating "playing" indefinitely —
         // the last PlaybackState it ever saw from us was STATE_PLAYING, and nothing had told it
         // otherwise. Push an explicit STOPPED state (and drop the stale metadata) before going

@@ -14,17 +14,18 @@ OriginPlayer will stop reacting to this app.**
 
 Two identities are built from the exact same code:
 
-- **JOOX** (`com.tencent.ibg.joox`) — whitelisted on global OriginOS ROMs, which don't recognize
-  Kugou Music Lite (`com.kugou.android.lite`, the identity this was first proven on).
-- **Luna Music** (`com.luna.music`) — supports karaoke, which the JOOX identity doesn't get you
-  anything extra for, and its OriginPlayer lockscreen widget renders noticeably bigger album art
-  with more room for text. Same bridge logic either way; only the identity (and
+- **Apple Music** (`com.apple.android.music`) — for global OriginOS ROMs. It's the identity
+  origin-island-mimic reports working on global OriginOS 7; the Chinese ROM doesn't whitelist it.
+  It replaced JOOX (`com.tencent.ibg.joox`), which replaced Kugou Music Lite
+  (`com.kugou.android.lite`, the identity this was first proven on).
+- **Luna Music** (`com.luna.music`) — for Chinese ROMs. Supports karaoke, and its OriginPlayer
+  lockscreen widget renders noticeably bigger album art with more room for text. Same bridge logic either way; only the identity (and
   therefore which native widget layout OriginOS picks) differs.
 
 Consequences of spoofing either one:
 
 1. **It cannot be installed alongside the real app whose identity it's using** (same applicationId
-   → package conflict). Uninstall the real JOOX or Luna Music app first if you have it.
+   → package conflict). Uninstall the real Apple Music or Luna Music app first if you have it.
 2. **This can never ship on the Play Store** or be distributed as if it were that real app. It's a
    personal sideload — install it on your own device, understand what you're installing.
 
@@ -42,13 +43,23 @@ of its own at all. Instead:
    notifications, falling back to `MediaSessionManager.getActiveSessions()` for apps that omit it
    (e.g. Firefox).
 2. It mirrors whatever it finds — metadata, playback state — onto its **own** `MediaSession`,
-   created under the spoofed identity (JOOX or Luna — see above). Real playback control taps are
+   created under the spoofed identity (Apple Music or Luna — see above). Real playback control taps are
    forwarded straight back to the real source app's `MediaController.transportControls`.
 3. That's it. No notification, no UI most of the time. OriginOS's OriginPlayer sees a whitelisted
    package with an active, fully-formed media session (real players' sessions all carry a
    `mediaButtonReceiver` and a `launchIntent` — this app's session does too, closing a gap that
    initially kept OriginPlayer from reacting) and renders its native widget for it — regardless of
    which real app is actually playing. Confirmed working with Metrolist and Firefox as sources.
+
+### Global ROMs
+
+Global (export) OriginOS doesn't keep the island up for a bare session: testers saw it flash and
+vanish. There, the listener also posts a `MediaStyle` notification tied to the session
+(`NowPlayingNotification`), as [origin-island-mimic](https://github.com/ciastekk658/origin-island-mimic)
+does. It reuses the keep-alive service's notification ID, so while something plays that
+notification becomes the media card (one card, not two). `RomRegion` decides this from `ro.vivo.product.overseas=yes` or `_EX_` in the build id;
+Chinese ROMs never post it. To force it either way for testing:
+`adb shell setprop debug.originghost.global 1` (or `0`), then force-stop the app.
 
 One caveat found during testing: OriginPlayer's native tap handler doesn't honor
 `MediaSession.setSessionActivity()` — it just opens the app that owns the session identity (this

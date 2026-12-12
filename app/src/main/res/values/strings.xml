@@ -33,4 +33,10 @@
     <string name="loading_apps">Loading apps…</string>
     <string name="no_apps_found">No apps match your search</string>
     <string name="ignore_app">Ignore %1$s</string>
+
+    <string name="now_playing_channel">Now playing</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next</string>
 </resources>

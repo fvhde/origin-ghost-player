@@ -26,22 +26,24 @@ android {
         // identities.
         minSdk = 34
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.0.1"
+        versionCode = 15
+        versionName = "1.1.0"
     }
 
     flavorDimensions += "identity"
     productFlavors {
-        create("joox") {
-            dimension = "identity"
-            // JOOX — whitelisted on global OriginOS ROMs, where Kugou Music Lite isn't.
-            applicationId = "com.tencent.ibg.joox"
-        }
         create("luna") {
             dimension = "identity"
             // Luna Music — bigger lockscreen widget + karaoke support in OriginPlayer that
             // the other identity doesn't get you. Same code otherwise.
             applicationId = "com.luna.music"
+        }
+        create("apple") {
+            dimension = "identity"
+            // Apple Music — for global ROMs. origin-island-mimic reports it working on global
+            // OriginOS 7 (with NowPlayingNotification, which only global ROMs post). Not
+            // whitelisted on the Chinese ROM, where it was tried in August.
+            applicationId = "com.apple.android.music"
         }
     }
 
